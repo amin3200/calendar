@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>کارکرد ماه</title>
+<script src="https://tapi.bale.ai/miniapp.js?1"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:10px 10px calc(14px + env(safe-area-inset-bottom));font-family:Vazirmatn,Tahoma,sans-serif;background:#fff;color:#17202e}
+h1{margin:0 0 10px;font-size:19px;text-align:center}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.g7{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}
+button{font:inherit;border:2px solid transparent;border-radius:10px;cursor:pointer;min-width:0;padding:0}
+.g4 button{height:52px;font-size:13px;line-height:1.5}
+.g7 button{height:52px;font-size:17px;font-weight:700;line-height:1.2}
+.g7 small{display:block;font-size:9px;font-weight:400}
+.g7 span{text-align:center;font-size:13px;color:#5b6475}
+.W{background:#1e8e5a;color:#fff}.R{background:#e9ecf2;color:#5b6475}.V{background:#f5a900;color:#2b1d00}.A{background:#d93838;color:#fff}
+.on{border-color:#17202e}
+#hint{margin:10px 0 0;font-size:14px;min-height:22px}
+#sum{margin:10px 0;font-size:14px}
+#send{width:100%;height:50px;background:#142840;color:#fff;font-size:16px}
+#reset{width:100%;height:40px;margin-top:6px;background:#eef0f5;color:#17202e}
+#out{width:100%;margin-top:8px;direction:ltr}
+</style>
+</head>
+<body>
+<h1 id="title"></h1>
+<div class="g4" id="brush"></div>
+<p id="hint" aria-live="polite">نوع روز را انتخاب کنید، بعد روز شروع را بزنید.</p>
+<div class="g7" id="cal"></div>
+<p id="sum" aria-live="polite"></p>
+<button id="send">تأیید و ارسال</button>
+<button id="reset">از اول</button>
+<textarea id="out" rows="2" readonly hidden></textarea>
+<script>
+'use strict';
+const NAMES={W:'حضور',R:'استراحت',V:'مرخصی',A:'غیبت'};
+const MONTHS='فروردین اردیبهشت خرداد تیر مرداد شهریور مهر آبان آذر دی بهمن اسفند'.split(' ');
+const fa=n=>String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
+const el=id=>document.getElementById(id);
+const q=new URLSearchParams(location.search);
+const y=+q.get('y')||1405, m=+q.get('m')||10, offset=+(q.get('o')??3);
+const given=q.get('d')||'';
+const initial=/^[WRVA]{29,31}$/.test(given)?given:'RRR'+'W'.repeat(14)+'R'.repeat(13);
+let days=[...initial], brush='V', start=null;
+const app=window.Bale&&window.Bale.WebApp;
+if(app){app.ready();if(app.expand)app.expand()}
+function make(tag,cls,html,onclick){const e=document.createElement(tag);e.className=cls;e.innerHTML=html;if(onclick)e.onclick=onclick;return e}
+function draw(){
+  el('title').textContent='کارکرد '+MONTHS[m-1]+' '+fa(y);
+  el('brush').replaceChildren(...Object.keys(NAMES).map(k=>make('button',k+(k===brush?' on':''),(k===brush?'✓<br>':'')+NAMES[k],()=>{brush=k;start=null;el('hint').textContent=NAMES[k]+': روز شروع را بزنید.';draw()})));
+  const cells=['ش','ی','د','س','چ','پ','ج'].map(w=>make('span','',w));
+  for(let i=0;i<offset;i++)cells.push(make('span','',''));
+  days.forEach((k,i)=>cells.push(make('button',k+(start===i?' on':''),fa(i+1)+'<small>'+(start===i?'شروع':NAMES[k])+'</small>',()=>tap(i))));
+  el('cal').replaceChildren(...cells);
+  const count=k=>fa(days.filter(v=>v===k).length);
+  const fridays=days.filter((v,i)=>v==='W'&&(offset+i)%7===6).length;
+  el('sum').textContent=Object.keys(NAMES).map(k=>NAMES[k]+': '+count(k)).join(' | ')+' | جمعه‌کاری: '+fa(fridays);
+}
+function tap(i){
+  if(start===null){start=i;el('hint').textContent='روز پایان را بزنید (برای یک روز، دوباره همان).'}
+  else{const a=Math.min(start,i),b=Math.max(start,i);days.fill(brush,a,b+1);start=null;el('hint').textContent='ثبت شد: '+NAMES[brush]+' '+fa(a+1)+' تا '+fa(b+1)}
+  draw();
+}
+el('reset').onclick=()=>{days=[...initial];start=null;draw()};
+el('send').onclick=()=>{
+  const data='cal1|'+y+String(m).padStart(2,'0')+'|'+days.join('');
+  try{if(app&&app.sendData)app.sendData(data)}catch(e){}
+  // اگر صفحه بسته نشد، ارسال خودکار کار نکرده است
+  setTimeout(()=>{el('out').hidden=false;el('out').value=data;el('out').select();
+    el('hint').textContent=(app?'ارسال خودکار انجام نشد.':'کتابخانهٔ بله بارگذاری نشد.')+' متن پایین را کپی کنید و برای ربات بفرستید.'},1500);
+};
+draw();
+</script>
+</body>
+</html>
