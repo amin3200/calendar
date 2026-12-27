@@ -20,6 +20,7 @@ button{font:inherit;border:2px solid transparent;border-radius:10px;cursor:point
 .g7 small{display:block;font-size:9px;font-weight:400}
 .g7 span{text-align:center;font-size:13px;color:#5b6475}
 .W{background:#1e8e5a;color:#fff}.R{background:#e9ecf2;color:#5b6475}.V{background:#f5a900;color:#2b1d00}.A{background:#d93838;color:#fff}
+.g7 button.hol{box-shadow:inset 0 -5px 0 #d93838}
 .on{border-color:#17202e}
 #hint{margin:10px 0 0;font-size:14px;min-height:22px}
 #sum{margin:10px 0;font-size:14px}
@@ -50,6 +51,8 @@ const given=q.get('d')||'';
 const initial=/^[WRVA]{29,31}$/.test(given)?given:'RRR'+'W'.repeat(14)+'R'.repeat(13);
 let days=[...initial], brush='V', start=null;
 const app=window.Bale&&window.Bale.WebApp;
+const noAbsent=q.get('na')==='1', holidays=(q.get('h')||'').split('.').map(Number);
+if(noAbsent)delete NAMES.A;
 function make(tag,cls,html,onclick){const e=document.createElement(tag);e.className=cls;e.innerHTML=html;if(onclick)e.onclick=onclick;return e}
 function fill(id,nodes){const box=el(id);box.textContent='';nodes.forEach(n=>box.appendChild(n))}
 function draw(){
@@ -57,7 +60,7 @@ function draw(){
   fill('brush',Object.keys(NAMES).map(k=>make('button',k+(k===brush?' on':''),(k===brush?'✓<br>':'')+NAMES[k],()=>{brush=k;start=null;el('hint').textContent=NAMES[k]+': روز شروع را بزنید.';draw()})));
   const cells=['ش','ی','د','س','چ','پ','ج'].map(w=>make('span','',w));
   for(let i=0;i<offset;i++)cells.push(make('span','',''));
-  days.forEach((k,i)=>cells.push(make('button',k+(start===i?' on':''),fa(i+1)+'<small>'+(start===i?'شروع':NAMES[k])+'</small>',()=>tap(i))));
+  days.forEach((k,i)=>cells.push(make('button',k+(start===i?' on':'')+(holidays.includes(i+1)?' hol':''),fa(i+1)+'<small>'+(start===i?'شروع':NAMES[k])+'</small>',()=>tap(i))));
   fill('cal',cells);
   const count=k=>fa(days.filter(v=>v===k).length);
   const fridays=days.filter((v,i)=>v==='W'&&(offset+i)%7===6).length;
