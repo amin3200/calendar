@@ -1,0 +1,62 @@
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><title>ویرایش تردد</title>
+<script src="https://tapi.bale.ai/miniapp.js?1"></script>
+<style>*{box-sizing:border-box}body{margin:0;padding:10px 10px calc(14px + env(safe-area-inset-bottom));font-family:Vazirmatn,Tahoma,sans-serif;background:#fff;color:#17202e}
+h1{font-size:18px;text-align:center;margin:0 0 10px}button,input{font:inherit;border:2px solid transparent;border-radius:10px;min-height:40px}button{background:#eef0f5;color:#17202e;cursor:pointer}
+.row{display:flex;gap:6px;margin-bottom:8px}.row>*{flex:1;min-width:0}.on{background:#142840;color:#fff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wk{border:2px solid #dfe3ea;border-radius:12px;padding:6px}.wk>button{width:100%;font-weight:700}
+.p{display:block;width:100%;margin-top:5px;background:#e3f4ec}.o .p{background:#e6eefc}.p.l{background:#ffe7b3}.p.c{border-color:#d9820a}.p.s{background:#142840;color:#fff}
+#hint{font-size:14px;min-height:22px}ol{font-size:13px;padding-inline-start:20px}#send{width:100%;background:#1e8e5a;color:#fff;height:50px}input{width:100%;border-color:#dfe3ea}textarea{width:100%;direction:ltr}</style></head><body>
+<h1 id="title"></h1><div class="row" id="ways"></div><p id="hint" aria-live="polite"></p><div class="grid" id="grid"></div>
+<div class="row" style="margin-top:8px"><button id="leave">مرخصی</button><button id="remove">حذف</button></div>
+<div class="row"><select id="who" style="font:inherit;min-height:40px"></select></div>
+<ol id="log"></ol><div class="row"><button id="undo">برگشت یک قدم</button></div><button id="send">تأیید و ارسال</button><textarea id="out" rows="3" readonly hidden></textarea>
+<script>
+(function(){
+const el=i=>document.getElementById(i),fa=n=>String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
+const raw=new URLSearchParams(location.search).get('x');
+if(!raw){el('hint').textContent='این صفحه را از داخل ربات باز کنید.';return}
+const D=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(raw.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
+const W=['اول','دوم','سوم','چهارم'],copy=o=>JSON.parse(JSON.stringify(o));
+let way='i',sel=null,ops=[],hist=[],S={w:copy(D.w),p:D.p.slice()};
+const app=window.Bale&&window.Bale.WebApp;
+function btn(t,cls,f){const b=document.createElement('button');b.textContent=t;b.className=cls;b.onclick=f;return b}
+function say(t){el('hint').textContent=t}
+function save(){hist.push(copy({S,ops}))}
+const drop=(a,n)=>{const i=a.indexOf(n);if(i>=0)a.splice(i,1)};
+function week(i){
+ const cur=S.w[i][way];
+ if(sel){ if(sel.week===i&&!sel.leave)return say('همین هفته است.'); if(cur.includes(sel.name))return say(sel.name+' از قبل در این هفته هست.');
+  save(); if(sel.leave){drop(S.w[sel.week]['l'+way],sel.name);if(sel.week!==i)return undoLast('از مرخصی فقط در همان هفته برمی‌گردد.');ops.push(['a',way,sel.name,i+1,0])}
+  else{drop(S.w[sel.week][way],sel.name);ops.push(['m',way,sel.name,sel.week+1,i+1])}
+  cur.push(sel.name);drop(S.w[i]['l'+way],sel.name);sel=null;say('ثبت شد.')}
+ else{const n=el('who').value;if(!n)return say('اول یک نفر را بزنید یا از فهرست انتخاب کنید.');if(cur.includes(n))return say('از قبل در این هفته هست.');
+  save();cur.push(n);drop(S.w[i]['l'+way],n);ops.push(['a',way,n,i+1,0]);el('who').value='';say(n+' ثبت شد.')}
+ draw()}
+function undoLast(t){const h=hist.pop();S=h.S;ops=h.ops;sel=null;say(t);draw()}
+function act(code){if(!sel||sel.leave&&code==='l')return say('اول یک نفر را بزنید.');save();
+ if(sel.leave)drop(S.w[sel.week]['l'+way],sel.name);else drop(S.w[sel.week][way],sel.name);
+ if(code==='l')S.w[sel.week]['l'+way].push(sel.name);ops.push([code,way,sel.name,sel.week+1,0]);sel=null;say('ثبت شد.');draw()}
+function label(o){if(o[0]==='n')return 'نفر جدید: '+o[1];const n={m:'جابجایی',a:'ثبت',l:'مرخصی',r:'حذف'}[o[0]];
+ return n+' '+(o[1]==='i'?'ورود':'خروج')+' '+o[2]+' — هفتهٔ '+fa(o[3])+(o[0]==='m'?' به '+fa(o[4]):'')}
+function draw(){
+ el('title').textContent='تردد '+D.u+' — '+D.m;
+ el('ways').replaceChildren(btn('ورود',way==='i'?'on':'',()=>{way='i';sel=null;draw()}),btn('خروج',way==='o'?'on':'',()=>{way='o';sel=null;draw()}));
+ const changed=new Set(ops.map(o=>o[0]==='n'?o[1]:o[2]));
+ el('grid').replaceChildren(...S.w.map((w,i)=>{const box=document.createElement('div');box.className='wk '+way;
+  box.append(btn('هفتهٔ '+W[i]+' ('+fa(w[way].length)+')','',()=>week(i)));
+  const person=(n,leave)=>btn(n+(leave?' (مرخصی)':''),'p'+(leave?' l':'')+(changed.has(n)?' c':'')+(sel&&sel.name===n&&sel.week===i&&!!sel.leave===leave?' s':''),
+   ()=>{sel={name:n,week:i,leave};say(n+': هفتهٔ جدید، «مرخصی» یا «حذف» را بزنید.');draw()});
+  w[way].forEach(n=>box.append(person(n,false)));w['l'+way].forEach(n=>box.append(person(n,true)));return box}));
+ const v=el('who').value;el('who').replaceChildren(new Option('افزودن از افراد واحد…',''),...S.p.map(n=>new Option(n,n)));el('who').value=v;
+ el('log').replaceChildren(...ops.map(o=>{const li=document.createElement('li');li.textContent=label(o);return li}))}
+el('who').onchange=()=>{sel=null;if(el('who').value)say('حالا عنوان هفته را بزنید.');draw()};
+el('leave').onclick=()=>act('l');el('remove').onclick=()=>act('r');
+el('undo').onclick=()=>hist.length?undoLast('یک قدم برگشت.'):say('تغییری نیست.');
+el('send').onclick=()=>{if(!ops.length)return say('هنوز تغییری ندارید.');const data='pl1|'+JSON.stringify(ops);
+ try{app&&app.sendData&&app.sendData(data)}catch(e){}
+ setTimeout(()=>{el('out').hidden=false;el('out').value=data;el('out').select();say('ارسال خودکار انجام نشد؛ متن پایین را کپی و برای ربات بفرستید.')},1500)};
+draw();say('روی یک نفر بزنید، بعد عنوان هفتهٔ جدید را.');
+if(app){try{app.ready();app.expand&&app.expand()}catch(e){}}
+})();
+</script></body></html>
